@@ -1,0 +1,66 @@
+name: Build Phantom ISO
+
+# Runs only when you press "Run workflow" (no rebuild on every file edit)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+
+    steps:
+      - name: Install build tools
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm archiso git python python-pillow ttf-dejavu
+
+      - uses: actions/checkout@v4
+
+      - name: Prepare Phantom profile
+        run: |
+          cp -r /usr/share/archiso/configs/releng profile
+          bash build-profile.sh
+          if [ -d overlay ]; then cp -a overlay/. profile/; fi
+
+      - name: Build ISO
+        run: mkarchiso -v -w /tmp/work -o out profile
+
+      - name: Checksum
+        run: |
+          cd out
+          sha256sum *.iso > SHA256SUMS
+          ls -lh
+
+      - name: Upload ISO (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: phantom-iso
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+          compression-level: 0
+
+      # GitHub Releases accepts files up to 2 GB, so the ISO is split into parts.
+      # Rebuild it with:  cat phantom.iso.part-* > phantom.iso
+      - name: Split ISO for release
+        run: |
+          cd out
+          split -b 1900M -d phantom-*.iso phantom.iso.part-
+          ls -lh
+
+      - name: Publish release (fast download with aria2c)
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Phantom build ${{ github.run_number }}
+          files: |
+            out/phantom.iso.part-*
+            out/SHA256SUMS
