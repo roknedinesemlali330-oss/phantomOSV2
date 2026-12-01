@@ -256,7 +256,7 @@ font=Noto Sans,10,-1,5,50,0,0,0,0,0
 Theme=Papirus-Dark
 
 [KDE]
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=org.phantom.desktop
 widgetStyle=Breeze
 EOF
 
@@ -313,12 +313,34 @@ for (var i = 0; i < desktops.length; i++) {
 }
 EOF
 )
-for dir in \
-  $A/usr/share/plasma/look-and-feel/org.kde.breezedark.desktop/contents/layouts \
-  $A/usr/share/plasma/look-and-feel/org.kde.breeze.desktop/contents/layouts; do
-  mkdir -p "$dir"
-  printf '%s\n' "$LAYOUT" > "$dir/org.kde.plasma.desktop-layout.js"
-done
+# IMPORTANT: files in airootfs are copied BEFORE packages are installed, so we must never
+# ship a file that a package also owns. We create our own Look-and-Feel package instead.
+LNF=$A/usr/share/plasma/look-and-feel/org.phantom.desktop
+mkdir -p $LNF/contents/layouts
+printf '%s\n' "$LAYOUT" > $LNF/contents/layouts/org.kde.plasma.desktop-layout.js
+cat > $LNF/metadata.json <<'EOF'
+{
+  "KPlugin": {
+    "Authors": [{ "Name": "Phantom OS" }],
+    "Id": "org.phantom.desktop",
+    "Name": "Phantom",
+    "Description": "Phantom OS desktop",
+    "License": "GPL-3.0",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/LookAndFeel"
+}
+EOF
+cat > $LNF/contents/defaults <<'EOF'
+[kdeglobals][General]
+ColorScheme=BreezeDark
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][Icons]
+Theme=Papirus-Dark
+EOF
 mkdir -p $A/usr/share/plasma/shells/org.kde.plasma.desktop/contents
 printf '%s\n' "$LAYOUT" > $A/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js
 
